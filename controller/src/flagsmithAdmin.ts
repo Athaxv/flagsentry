@@ -312,12 +312,18 @@ export class FlagsmithAdminClient {
       resolvedFeatureId = discovery.featureId;
     }
 
-    // Step 1: Create a draft feature version
+    // Step 1: Create a draft feature version with descriptive audit note
+    const actionLabel =
+      canaryPercent === 0
+        ? 'Emergency Rollback to 0% (Quarantined)'
+        : `Autonomous Rollout Progression to ${canaryPercent}%`;
     const newVersion = await this.request<{ uuid: string }>(
       `/environments/${env.id}/features/${resolvedFeatureId}/versions/`,
       {
         method: 'POST',
-        body: JSON.stringify({}),
+        body: JSON.stringify({
+          description: `FlagSentry: ${actionLabel} [${new Date().toISOString()}]`,
+        }),
       }
     );
 
