@@ -29,41 +29,41 @@ However, Flagsmith is traditionally a **static dial**—an on-call engineer must
 
 ```mermaid
 flowchart TD
-    subgraph Clients["Traffic Simulator / Users"]
-        U["Deterministic User Pool (user_1 .. user_200)"]
+    subgraph Clients ["Traffic Simulator and Users"]
+        U["Deterministic User Pool<br/>(user_1 to user_200)"]
     end
 
-    subgraph TargetApp["Target App :3001 (Node.js/Express)"]
-        FS["@flagsmith/nodejs SDK\n(Local Evaluation Mode - 3s Poll)"]
-        CH["Chaos Fault Injector\n(POST /chaos, Isolated to Canary)"]
-        API["GET /api/checkout?userId=..."]
+    subgraph TargetApp ["Target App (Port 3001)"]
+        FS["Flagsmith Node.js SDK<br/>Local Evaluation Mode (3s Poll)"]
+        CH["Chaos Fault Injector<br/>POST /chaos (Isolated to Canary)"]
+        API["GET /api/checkout<br/>Deterministic Routing"]
     end
 
-    subgraph Flagsmith["Flagsmith Feature Management"]
-        CLOUD["Flagsmith Cloud / Self-Hosted Docker\n(Multivariate Flag: checkout_engine_v2)"]
+    subgraph Flagsmith ["Flagsmith Feature Management"]
+        CLOUD["Flagsmith Cloud Engine<br/>checkout_engine_v2 (0% to 100%)"]
     end
 
-    subgraph Controller["FlagSentry Controller :4000"]
-        AGG["Telemetry Aggregator\n(15s Rolling Window per Variant)"]
-        SM["Canary State Machine\n(IDLE ➔ RUNNING ➔ PROMOTED | ROLLED_BACK)"]
-        ADMIN["FlagsmithAdminClient\n(v2 Feature Versioning Lifecycle: Draft ➔ Patch ➔ Publish)"]
+    subgraph Controller ["FlagSentry Controller (Port 4000)"]
+        AGG["Telemetry Aggregator<br/>15s Rolling Window per Variant"]
+        SM["Canary State Machine<br/>IDLE to RUNNING to PROMOTED or ROLLED_BACK"]
+        ADMIN["FlagsmithAdminClient<br/>v2 Feature Versioning Lifecycle"]
     end
 
-    subgraph Dashboard["Next.js Control Plane :3000"]
-        UI["Real-Time Operator UI\n(Live SSE Stream, Traffic Split Bar, Kill-Switch)"]
+    subgraph Dashboard ["Next.js Control Plane (Port 3000)"]
+        UI["Real-Time Operator UI<br/>Live SSE Stream and Armed Kill-Switch"]
     end
 
-    U -->|HTTP Requests| API
-    FS <-->|Background Sync| CLOUD
-    API -->|Evaluate Variant| FS
-    API -->|Apply Chaos if Canary| CH
-    API -.->|Async Telemetry Receipt| AGG
-    AGG -->|Compute Metrics| SM
-    SM -->|Mutate Weights on Soak / Breach| ADMIN
-    ADMIN -->|PATCH /publish/ (Weight: 0%-100%)| CLOUD
-    SM -->|Stream Updates (SSE)| UI
-    UI -->|Start Rollout / Chaos / Kill-Switch| Controller
-    UI -->|Trigger Chaos| CH
+    U -->|HTTP 18 req/s| API
+    CLOUD -->|Background Polling 3s| FS
+    API -->|Evaluate Variant in Memory| FS
+    API -->|Inject 5xx on Canary| CH
+    API -->|Telemetry Receipt| AGG
+    AGG -->|Error Rate and P95 Latency| SM
+    SM -->|Mutate Weights on Soak or Breach| ADMIN
+    ADMIN -->|Atomic Publish| CLOUD
+    SM -->|Live Status SSE| UI
+    UI -->|Start Rollout or Kill-Switch| SM
+    UI -->|Trigger Chaos Faults| CH
 ```
 
 ---
