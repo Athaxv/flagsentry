@@ -1,13 +1,15 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { CanaryStatus, ChaosConfig } from '../types/flagsentry';
 import { Header } from '../components/Header';
+import { ExecutiveMetricsBar } from '../components/ExecutiveMetricsBar';
 import { RolloutStatusBanner } from '../components/RolloutStatusBanner';
 import { TrafficSplitVisualizer } from '../components/TrafficSplitVisualizer';
 import { VariantHealthCards } from '../components/VariantHealthCards';
 import { ControlPanel } from '../components/ControlPanel';
 import { AuditLogTimeline } from '../components/AuditLogTimeline';
+import { DemoGuideModal } from '../components/DemoGuideModal';
 
 const CONTROLLER_URL = process.env.NEXT_PUBLIC_CONTROLLER_URL || 'http://localhost:4000';
 const TARGET_APP_URL = process.env.NEXT_PUBLIC_TARGET_APP_URL || 'http://localhost:3001';
@@ -73,6 +75,50 @@ export default function DashboardPage() {
   const [status, setStatus] = useState<CanaryStatus>(defaultStatus);
   const [isConnected, setIsConnected] = useState<boolean>(false);
   const [chaosConfig, setChaosConfig] = useState<ChaosConfig | null>(null);
+  const [isGuideOpen, setIsGuideOpen] = useState<boolean>(false);
+  const [audioEnabled, setAudioEnabled] = useState<boolean>(false);
+
+  // Track previous state for sound alerts
+  const prevStateRef = useRef<string>('IDLE');
+
+  // Simple Web Audio API synthesizer for alert feedback
+  const playAlertSound = useCallback(
+    (type: 'breach' | 'promoted' | 'step') => {
+      if (!audioEnabled || typeof window === 'undefined') return;
+      try {
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (type === 'breach') {
+          // Downward minor alert chime
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(440, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(180, ctx.currentTime + 0.35);
+          gain.gain.setValueAtTime(0.2, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.35);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.35);
+        } else if (type === 'promoted') {
+          // Upward major celebratory chime
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, ctx.currentTime); // C5
+          osc.frequency.exponentialRampToValueAtTime(1046.5, ctx.currentTime + 0.4); // C6
+          gain.gain.setValueAtTime(0.15, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.4);
+        }
+      } catch {
+        // AudioContext suspended or unavailable
+      }
+    },
+    [audioEnabled]
+  );
 
   // 1. Initial snapshot fetch
   const fetchSnapshot = useCallback(async () => {
@@ -121,6 +167,16 @@ export default function DashboardPage() {
             const data: CanaryStatus = JSON.parse(event.data);
             setStatus(data);
             setIsConnected(true);
+
+            // Check for state changes to trigger audio
+            if (prevStateRef.current !== data.state) {
+              if (data.state === 'ROLLED_BACK') {
+                playAlertSound('breach');
+              } else if (data.state === 'PROMOTED') {
+                playAlertSound('promoted');
+              }
+              prevStateRef.current = data.state;
+            }
           } catch (e) {
             console.error('[SSE] Failed to parse event payload:', e);
           }
@@ -160,7 +216,7 @@ export default function DashboardPage() {
       if (reconnectTimer) clearTimeout(reconnectTimer);
       clearInterval(chaosInterval);
     };
-  }, [fetchSnapshot, fetchChaos]);
+  }, [fetchSnapshot, fetchChaos, playAlertSound]);
 
   // Actions
   const handleStartRollout = async (config: any) => {
@@ -198,17 +254,30 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col selection:bg-indigo-500 selection:text-white">
-      {/* Header */}
+    <div className="min-h-screen glass-canvas text-zinc-100 flex flex-col font-sans selection:bg-white selection:text-black">
+      {/* Resizable / Responsive Frosted Navbar */}
       <Header
         isConnected={isConnected}
         featureName={status.featureTarget?.featureName}
         featureId={status.featureTarget?.featureId}
+        onOpenGuide={() => setIsGuideOpen(true)}
+        audioEnabled={audioEnabled}
+        onToggleAudio={() => setAudioEnabled(!audioEnabled)}
+        canaryPercent={status.currentWeightPercent}
+        engineState={status.state}
       />
 
-      {/* Main Content Container */}
+      {/* Main Content Workspace */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        {/* 1. Rollout Status Banner */}
+        {/* 1. Executive Top Metrics Strip */}
+        <ExecutiveMetricsBar
+          telemetry={status.telemetry}
+          guardrails={status.guardrails}
+          currentWeightPercent={status.currentWeightPercent}
+          engineState={status.state}
+        />
+
+        {/* 2. Rollout Status Banner in Editorial Serif */}
         <RolloutStatusBanner
           state={status.state}
           currentStepIndex={status.currentStepIndex}
@@ -219,7 +288,7 @@ export default function DashboardPage() {
           lastEvaluationReason={status.lastEvaluationReason}
         />
 
-        {/* 2. Traffic Split Visualizer Dial */}
+        {/* 3. Traffic Split Dial Visualizer */}
         <TrafficSplitVisualizer
           currentWeightPercent={status.currentWeightPercent}
           state={status.state}
@@ -230,14 +299,14 @@ export default function DashboardPage() {
           stepSoakRemainingSeconds={status.stepSoakRemainingSeconds}
         />
 
-        {/* 3. Side-by-Side Variant Health Cards */}
+        {/* 4. Side-by-Side Variant Health Observability */}
         <VariantHealthCards
           control={status.telemetry.control}
           canary={status.telemetry.canary}
           guardrails={status.guardrails}
         />
 
-        {/* 4. Control Panel (Start, Chaos Injection, Emergency Kill-Switch) */}
+        {/* 5. Control Deck: Canary Controller, Chaos Fault Injector, Emergency Kill-Switch */}
         <ControlPanel
           engineState={status.state}
           chaosConfig={chaosConfig}
@@ -247,13 +316,19 @@ export default function DashboardPage() {
           onEmergencyKillSwitch={handleEmergencyKillSwitch}
         />
 
-        {/* 5. Live Audit Log & State Machine Transitions */}
+        {/* 6. System Audit & Transition Ledger */}
         <AuditLogTimeline logs={status.auditLog || []} />
       </main>
 
+      {/* Interactive Demo Guide Modal */}
+      <DemoGuideModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} />
+
       {/* Footer */}
-      <footer className="border-t border-slate-800/80 bg-slate-900/40 py-4 text-center text-xs text-slate-500">
-        FlagSentry Autonomous Canary Rollout Engine &middot; Powered by Flagsmith Open-Source &amp; Cloud Feature Management
+      <footer className="border-t border-white/10 bg-black/60 backdrop-blur-xl py-6 mt-12 text-center text-xs text-zinc-500 font-sans">
+        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+          <span>FlagSentry &middot; Autonomous Canary Rollout &amp; Guardrail Engine for Flagsmith</span>
+          <span className="font-mono text-[11px] text-zinc-400">Toggle Wars Hackathon &middot; Track 03</span>
+        </div>
       </footer>
     </div>
   );

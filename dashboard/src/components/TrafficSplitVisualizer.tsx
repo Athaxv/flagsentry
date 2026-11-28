@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { CanaryStep, EngineState } from '../types/flagsentry';
-import { Check, Clock, Radio } from 'lucide-react';
+import { Check, Clock, Radio, GitCommit } from 'lucide-react';
 
 interface TrafficSplitVisualizerProps {
   currentWeightPercent: number;
@@ -27,43 +27,45 @@ export const TrafficSplitVisualizer: React.FC<TrafficSplitVisualizerProps> = ({
   const canaryPercent = currentWeightPercent;
 
   const totalObserved = controlRequests + canaryRequests;
-  const observedControlSplit = totalObserved > 0 ? Math.round((controlRequests / totalObserved) * 100) : 100;
-  const observedCanarySplit = totalObserved > 0 ? Math.round((canaryRequests / totalObserved) * 100) : 0;
+  const observedControlSplit =
+    totalObserved > 0 ? Math.round((controlRequests / totalObserved) * 100) : 100;
+  const observedCanarySplit =
+    totalObserved > 0 ? Math.round((canaryRequests / totalObserved) * 100) : 0;
 
   return (
-    <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 shadow-lg space-y-5">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <div className="glass-panel rounded-3xl p-6 sm:p-7 space-y-6 shadow-glass">
+      {/* Header with Serif typography */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 className="text-base font-bold text-white flex items-center space-x-2">
-            <span>Flagsmith Traffic Split Dial</span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300 font-mono">
-              Multivariate
+          <h3 className="font-serif text-lg sm:text-xl font-normal text-white flex items-center space-x-2.5">
+            <span>Multivariate Traffic Allocation Dial</span>
+            <span className="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-zinc-300">
+              Flagsmith Remote
             </span>
           </h3>
-          <p className="text-xs text-slate-400">
-            Real-time weight allocation between Stable Control and Canary variants
+          <p className="font-sans text-xs text-zinc-400 mt-0.5">
+            Real-time percentage split between Stable Control and Target Canary variants
           </p>
         </div>
 
         {/* Legend */}
-        <div className="flex items-center space-x-4 text-xs">
+        <div className="flex items-center space-x-4 text-xs font-sans">
           <div className="flex items-center space-x-1.5">
-            <span className="h-3 w-3 rounded-sm bg-sky-500"></span>
-            <span className="text-slate-300 font-medium">Control ({controlPercent}%)</span>
+            <span className="h-2.5 w-2.5 rounded-full bg-white" />
+            <span className="text-zinc-200 font-medium">Control ({controlPercent}%)</span>
           </div>
           <div className="flex items-center space-x-1.5">
-            <span className="h-3 w-3 rounded-sm bg-amber-500"></span>
-            <span className="text-slate-300 font-medium">Canary ({canaryPercent}%)</span>
+            <span className="h-2.5 w-2.5 rounded-full bg-zinc-600 border border-white/40" />
+            <span className="text-zinc-200 font-medium">Canary ({canaryPercent}%)</span>
           </div>
         </div>
       </div>
 
-      {/* Main Split Bar */}
-      <div className="space-y-1.5">
-        <div className="h-7 w-full bg-slate-950 rounded-xl overflow-hidden p-1 flex border border-slate-800/80 shadow-inner">
+      {/* Main Split Bar (White / Black Contrast) */}
+      <div className="space-y-2">
+        <div className="h-9 w-full bg-black/80 rounded-2xl overflow-hidden p-1 flex border border-white/15 shadow-inner">
           <div
-            className="h-full bg-gradient-to-r from-sky-600 to-sky-500 rounded-l-lg transition-all duration-500 flex items-center justify-start pl-2.5 text-xs font-bold text-white overflow-hidden"
+            className="h-full bg-white text-black font-mono font-bold rounded-xl transition-all duration-700 ease-out flex items-center justify-start pl-3 text-xs overflow-hidden"
             style={{ width: `${controlPercent}%` }}
           >
             {controlPercent >= 12 && (
@@ -71,7 +73,7 @@ export const TrafficSplitVisualizer: React.FC<TrafficSplitVisualizerProps> = ({
             )}
           </div>
           <div
-            className="h-full bg-gradient-to-r from-amber-500 to-amber-400 rounded-r-lg transition-all duration-500 flex items-center justify-end pr-2.5 text-xs font-bold text-slate-950 overflow-hidden"
+            className="h-full bg-white/10 border border-white/20 text-white font-mono font-bold rounded-xl transition-all duration-700 ease-out flex items-center justify-end pr-3 text-xs overflow-hidden"
             style={{ width: `${canaryPercent}%` }}
           >
             {canaryPercent >= 12 && (
@@ -80,54 +82,57 @@ export const TrafficSplitVisualizer: React.FC<TrafficSplitVisualizerProps> = ({
           </div>
         </div>
 
-        {/* Observed Traffic Split footer */}
-        <div className="flex items-center justify-between text-xs text-slate-400 px-1 pt-0.5">
-          <span>Observed Window: {controlRequests} control ({observedControlSplit}%)</span>
-          <span>Observed Window: {canaryRequests} canary ({observedCanarySplit}%)</span>
+        {/* Observed Split Subtitle */}
+        <div className="flex items-center justify-between text-xs font-mono text-zinc-400 px-1 pt-1">
+          <span>Observed: {controlRequests} calls ({observedControlSplit}%)</span>
+          <span>Observed: {canaryRequests} calls ({observedCanarySplit}%)</span>
         </div>
       </div>
 
       {/* Canary Progression Stepper */}
-      <div className="pt-2 border-t border-slate-800/60">
-        <div className="text-xs font-semibold text-slate-400 mb-3 flex items-center justify-between">
-          <span>Autonomous Rollout Schedule</span>
+      <div className="pt-3 border-t border-white/10">
+        <div className="text-xs font-sans font-medium text-zinc-400 mb-3 flex items-center justify-between">
+          <span className="flex items-center space-x-1.5">
+            <GitCommit className="h-3.5 w-3.5 text-zinc-300" />
+            <span>Autonomous Soak Stages</span>
+          </span>
           {state === 'RUNNING' && (
-            <span className="text-amber-400 flex items-center space-x-1 font-mono">
-              <Clock className="h-3 w-3 animate-spin" />
+            <span className="text-white flex items-center space-x-1.5 font-mono text-xs">
+              <Clock className="h-3.5 w-3.5 animate-spin" />
               <span>Step {currentStepIndex + 1} soaking: {stepSoakRemainingSeconds}s</span>
             </span>
           )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {steps.map((step, idx) => {
-            const isCompleted = state === 'PROMOTED' || (state === 'RUNNING' && idx < currentStepIndex);
+            const isCompleted =
+              state === 'PROMOTED' || (state === 'RUNNING' && idx < currentStepIndex);
             const isCurrent = state === 'RUNNING' && idx === currentStepIndex;
-            const isPending = idx > currentStepIndex || state === 'IDLE';
 
             return (
               <div
                 key={idx}
-                className={`p-3 rounded-xl border transition-all ${
+                className={`p-3.5 rounded-2xl border transition-all duration-300 ${
                   isCurrent
-                    ? 'bg-indigo-950/60 border-indigo-500/60 shadow-lg shadow-indigo-950/30'
+                    ? 'bg-white/15 border-white shadow-glass-hover'
                     : isCompleted
-                    ? 'bg-emerald-950/40 border-emerald-500/30 text-emerald-300'
-                    : 'bg-slate-950/40 border-slate-800/80 text-slate-400'
+                    ? 'bg-white/10 border-white/30 text-white'
+                    : 'bg-white/[0.02] border-white/10 text-zinc-400'
                 }`}
               >
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Step {idx + 1}
+                <div className="flex items-center justify-between mb-2">
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Step 0{idx + 1}
                   </span>
                   {isCompleted && (
-                    <span className="h-4 w-4 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
-                      <Check className="h-3 w-3" />
+                    <span className="h-4 w-4 rounded-full bg-white text-black flex items-center justify-center">
+                      <Check className="h-2.5 w-2.5 stroke-[3]" />
                     </span>
                   )}
                   {isCurrent && (
-                    <span className="flex items-center space-x-1 text-xs text-amber-400 font-mono font-bold">
-                      <Radio className="h-3 w-3 animate-pulse" />
+                    <span className="flex items-center space-x-1 text-xs text-white font-mono font-bold">
+                      <Radio className="h-3 w-3 animate-pulse text-white" />
                       <span>{stepSoakRemainingSeconds}s</span>
                     </span>
                   )}
@@ -135,13 +140,13 @@ export const TrafficSplitVisualizer: React.FC<TrafficSplitVisualizerProps> = ({
 
                 <div className="flex items-baseline justify-between">
                   <span
-                    className={`text-lg font-bold font-mono ${
-                      isCurrent ? 'text-amber-400' : isCompleted ? 'text-emerald-400' : 'text-slate-300'
+                    className={`font-serif text-2xl font-normal ${
+                      isCurrent ? 'text-white' : isCompleted ? 'text-zinc-100' : 'text-zinc-400'
                     }`}
                   >
                     {step.weightPercent}%
                   </span>
-                  <span className="text-xs text-slate-400">
+                  <span className="font-sans text-[11px] text-zinc-400">
                     {step.soakDurationSeconds}s soak
                   </span>
                 </div>
