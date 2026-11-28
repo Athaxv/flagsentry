@@ -77,6 +77,15 @@ export default function DashboardPage() {
   const [chaosConfig, setChaosConfig] = useState<ChaosConfig | null>(null);
   const [isGuideOpen, setIsGuideOpen] = useState<boolean>(false);
   const [audioEnabled, setAudioEnabled] = useState<boolean>(false);
+  const [errorNotification, setErrorNotification] = useState<string | null>(null);
+
+  // Auto-dismiss error notification after 8s
+  useEffect(() => {
+    if (errorNotification) {
+      const timer = setTimeout(() => setErrorNotification(null), 8000);
+      return () => clearTimeout(timer);
+    }
+  }, [errorNotification]);
 
   // Track previous state for sound alerts
   const prevStateRef = useRef<string>('IDLE');
@@ -218,39 +227,82 @@ export default function DashboardPage() {
     };
   }, [fetchSnapshot, fetchChaos, playAlertSound]);
 
-  // Actions
+  // Actions with resilient error boundaries
   const handleStartRollout = async (config: any) => {
-    await fetch(`${CONTROLLER_URL}/rollout/start`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(config),
-    });
-    fetchSnapshot();
+    try {
+      const res = await fetch(`${CONTROLLER_URL}/rollout/start`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(config),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        setErrorNotification(`Failed to start rollout: ${errData.error || res.statusText || 'Server error'}`);
+        return;
+      }
+      setErrorNotification(null);
+      await fetchSnapshot();
+    } catch (err: any) {
+      setErrorNotification(
+        `Cannot reach FlagSentry Controller at ${CONTROLLER_URL}. Please ensure the Controller server is running (execute 'npm run dev:controller' or 'npm run dev:all').`
+      );
+    }
   };
 
   const handleTriggerChaos = async (failureRate: number, extraLatencyMs: number = 0) => {
-    await fetch(`${TARGET_APP_URL}/chaos`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ failureRate, extraLatencyMs }),
-    });
-    fetchChaos();
+    try {
+      const res = await fetch(`${TARGET_APP_URL}/chaos`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ failureRate, extraLatencyMs }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        setErrorNotification(`Failed to inject chaos: ${errData.error || res.statusText || 'Server error'}`);
+        return;
+      }
+      setErrorNotification(null);
+      await fetchChaos();
+    } catch (err: any) {
+      setErrorNotification(
+        `Cannot reach Target App at ${TARGET_APP_URL}. Please ensure the Target App service is running (execute 'npm run dev:target').`
+      );
+    }
   };
 
   const handleResetChaos = async () => {
-    await fetch(`${TARGET_APP_URL}/chaos/reset`, { method: 'POST' });
-    fetchChaos();
+    try {
+      const res = await fetch(`${TARGET_APP_URL}/chaos/reset`, { method: 'POST' });
+      if (!res.ok) {
+        setErrorNotification(`Failed to reset chaos: ${res.statusText}`);
+        return;
+      }
+      setErrorNotification(null);
+      await fetchChaos();
+    } catch (err: any) {
+      setErrorNotification(`Cannot reach Target App at ${TARGET_APP_URL}.`);
+    }
   };
 
   const handleEmergencyKillSwitch = async () => {
-    await fetch(`${CONTROLLER_URL}/rollout/rollback`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        reason: 'Operator manual emergency kill-switch invoked from FlagSentry Control Plane',
-      }),
-    });
-    fetchSnapshot();
+    try {
+      const res = await fetch(`${CONTROLLER_URL}/rollout/rollback`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reason: 'Operator manual emergency kill-switch invoked from FlagSentry Control Plane',
+        }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        setErrorNotification(`Emergency kill-switch failed: ${errData.error || res.statusText}`);
+        return;
+      }
+      setErrorNotification(null);
+      await fetchSnapshot();
+    } catch (err: any) {
+      setErrorNotification(`Cannot reach FlagSentry Controller at ${CONTROLLER_URL}.`);
+    }
   };
 
   return (
@@ -269,6 +321,22 @@ export default function DashboardPage() {
 
       {/* Main Content Workspace */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        {/* Connection or Operation Error Notification */}
+        {errorNotification && (
+          <div className="glass-panel border-amber-500/40 bg-amber-950/20 text-amber-200 px-5 py-3.5 rounded-2xl flex items-center justify-between shadow-glass text-sm">
+            <div className="flex items-center gap-3">
+              <span className="flex h-2.5 w-2.5 rounded-full bg-amber-400 animate-ping" />
+              <span>{errorNotification}</span>
+            </div>
+            <button
+              onClick={() => setErrorNotification(null)}
+              className="text-xs text-amber-300 hover:text-white px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 transition-colors"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {/* 1. Executive Top Metrics Strip */}
         <ExecutiveMetricsBar
           telemetry={status.telemetry}

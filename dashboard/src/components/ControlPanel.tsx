@@ -66,6 +66,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           minSamples: 8,
         },
       });
+    } catch {
+      // Rejections caught gracefully by onStartRollout
     } finally {
       setIsStarting(false);
     }
@@ -75,6 +77,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
     setIsApplyingChaos(true);
     try {
       await onTriggerChaos(rate, extraLatency);
+    } catch {
+      // Rejections caught gracefully by onTriggerChaos
     } finally {
       setIsApplyingChaos(false);
     }
@@ -85,6 +89,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
     try {
       await onEmergencyKillSwitch();
       setKillSwitchArmed(false);
+    } catch {
+      // Rejections caught gracefully by onEmergencyKillSwitch
     } finally {
       setIsKilling(false);
     }
