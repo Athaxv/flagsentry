@@ -1,0 +1,31 @@
+{
+  "name": "flagsentry-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FlagSentry: Autonomous Canary Rollout & Guardrail Engine for Flagsmith",
+  "workspaces": [
+    "controller",
+    "target-app",
+    "dashboard"
+  ],
+  "scripts": {
+    "dev:all": "concurrently -k -n controller,target-app,dashboard -c blue,yellow,magenta \"npm run dev --workspace=controller\" \"npm run dev --workspace=target-app\" \"npm run dev --workspace=dashboard\"",
+    "dev:controller": "npm run dev --workspace=controller",
+    "dev:target": "npm run dev --workspace=target-app",
+    "dev:dashboard": "npm run dev --workspace=dashboard",
+    "build:all": "npm run build --workspace=controller && npm run build --workspace=target-app && npm run build --workspace=dashboard",
+    "typecheck:all": "npm run typecheck --workspace=controller && npm run typecheck --workspace=target-app && npm run typecheck --workspace=dashboard && tsc --noEmit -p scripts/tsconfig.json",
+    "test:all": "npm run test --workspace=controller",
+    "demo:healthy": "tsx scripts/simulate.ts --auto-rollout --fast --exit-on-finish",
+    "demo:chaos": "tsx scripts/simulate.ts --auto-rollout --fast --chaos-after 10 --chaos-rate 0.8 --exit-on-finish",
+    "simulate": "tsx scripts/simulate.ts",
+    "test:flagsmith": "tsx scripts/test-flagsmith-api.ts",
+    "test:phase3": "tsx scripts/test-phase3-integration.ts",
+    "test:phase5": "tsx scripts/test-phase5-dashboard.ts"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
